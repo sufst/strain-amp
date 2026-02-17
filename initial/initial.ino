@@ -20,8 +20,8 @@ void loop() {
 
   Serial.println("A" + (String)sensorValueA);
   Serial.println("B" + (String)sensorValueB);
-  Serial.println("C" + (String)sensorValueB);
-  Serial.println("D" + (String)sensorValueA);
+  Serial.println("C" + (String)sensorValueC);
+  Serial.println("D" + (String)sensorValueD);
   delay(100);
 
 }
