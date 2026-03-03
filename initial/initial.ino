@@ -4,7 +4,7 @@ int scaleFac = 1;
 void setup() {
   // put your setup code here, to run once:
   Serial.begin(9600);
-
+  analogReference(INTERNAL);
   delay(2000); // time to release load / set pot to zero
 }
 
@@ -19,9 +19,9 @@ void loop() {
 
 
   Serial.println("A" + (String)sensorValueA);
-  Serial.println("B" + (String)sensorValueB);
-  Serial.println("C" + (String)sensorValueC);
-  Serial.println("D" + (String)sensorValueD);
+  //Serial.println("B" + (String)sensorValueB);
+  //Serial.println("C" + (String)sensorValueC);
+  //Serial.println("D" + (String)sensorValueD);
   delay(100);
 
 }
