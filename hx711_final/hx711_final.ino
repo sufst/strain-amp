@@ -32,7 +32,7 @@ HX711 scaleTwo;
 HX711 scaleThree;
 HX711 scaleFour;
 
-//Original calibration factors
+//Original calibration factors (DO NOT CHANGE)
 float scaleOneCalibration = 21099;
 float scaleTwoCalibration = 21099; 
 float scaleThreeCalibration = 21099; 
@@ -49,7 +49,7 @@ void setup() {
   ///////////////////////////////////////////////////
 
 
-  Serial.println("Zero scales? Y/N");
+  Serial.println("Zero scales? Yes/No");
   while (Serial.available() == 0){
 
     }
@@ -61,7 +61,7 @@ void setup() {
     zeroScales();
   }
   
-  Serial.println("Auto Calibration? Y/N");
+  Serial.println("Auto Calibration? Yes/No");
   while (Serial.available() == 0){
   }
 
@@ -75,6 +75,8 @@ void setup() {
     manualCalibration();
   }
 
+
+  // Create GUI inputs for specific string values.
 
 }
 
@@ -119,6 +121,9 @@ void zeroScales(){
   scaleThree.tare(tareUnits);
   scaleFour.tare(tareUnits);
   Serial.println("scales zeroed.");
+
+  // find out way to EEPROM zeroed scale values
+
 }
 
 
@@ -126,31 +131,42 @@ void manualCalibration(){
   Serial.println("Enter known weight value in kilos.");
   while (Serial.available() == 0){
     }
-
   float weightKG = Serial.parseFloat();
+
+  // Manual calibration of scales.
+
   Serial.print("Place ");
   Serial.print(weightKG);
-  Serial.println(" on scale one and then press any character to continue.");
-  delay(3000);
+  Serial.println(" KG on scale one and then press Yes to continue.");
+  while(Serial.available() > 0) Serial.read(); 
+  while (Serial.available() == 0){} 
   Serial.println("Calibrating...");
-  int rawOne = scaleOne.get_units(10);
+  float rawOne = scaleOne.get_units(10);
 
-  Serial.println("Place weight on scale two");
-  delay(4000);
-  int rawTwo = scaleTwo.get_units(10);
 
-  Serial.println("Place weight on scale three");
-  delay(4000);
-  int rawThree = scaleThree.get_units(10);
+  Serial.println("Place weight on scale two and press Yes to continue.");
+  while(Serial.available() > 0) Serial.read(); 
+  while (Serial.available() == 0){} 
+  Serial.println("Calibrating...");
+  float rawTwo = scaleTwo.get_units(10);
 
-  Serial.println("Place weight on scale four");
-  delay(4000);
-  int rawFour = scaleFour.get_units(10);  
+  Serial.println("Place weight on scale three and press Yes to continue.");
+  while(Serial.available() > 0) Serial.read(); 
+  while (Serial.available() == 0){} 
+  Serial.println("Calibrating...");
+  float rawThree = scaleThree.get_units(10);
+
+  Serial.println("Place weight on scale four and press Yes to continue.");
+  while(Serial.available() > 0) Serial.read(); 
+  while (Serial.available() == 0){} 
+  Serial.println("Calibrating...");
+  float rawFour = scaleFour.get_units(10);  
+
+  // Write code for new calibrtaion using EEPROM and save it seperately.
+
 
   
+  
 
-
-
-  Serial.println(weightKG);
 
 }
