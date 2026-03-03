@@ -9,7 +9,7 @@ import time
 class SerialMonitorApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Fast Serial Monitor (20Hz)")
+        self.root.title("Corner Weight reader")
         self.root.geometry("600x500")
         
         self.ser = None
@@ -54,7 +54,7 @@ class SerialMonitorApp:
             display_frame.rowconfigure(i, weight=1)
 
         self.val_labels = [] # This fixed the AttributeError
-        channels = ["Channel 1 (A)", "Channel 2 (B)", "Channel 3 (C)", "Channel 4 (D)"]
+        channels = ["Front Left", "Front Right", "Rear Left", "Rear Right"]
 
         for i, title in enumerate(channels):
             frame = ttk.LabelFrame(display_frame, text=title, padding="10")

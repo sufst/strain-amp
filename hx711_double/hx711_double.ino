@@ -93,4 +93,10 @@ void loop() {
   
   Serial.println(" ");
 
+
+//calibration code   //Serial.println(scaleOne.get_units(10));
+  //Serial.println(scaleTwo.get_units(10));
+
+
+
 }
