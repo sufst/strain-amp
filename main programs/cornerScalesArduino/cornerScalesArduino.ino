@@ -262,8 +262,8 @@ void manualCalibration(int nScales){
   float rawFour = scaleFour.get_units(calibrationUnits);
   calcFac4 = rawFour/weightKG;
   EEPROM.put(addr4CF, calcFac3); 
-  eepromCalibrator(100);
   }
+  eepromCalibrator(100);
 }
 
 
