@@ -1,30 +1,33 @@
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 import serial
 import serial.tools.list_ports
 import threading
 import re
 import time
+import csv # NEW: Imported to handle spreadsheet formatting
+from datetime import datetime 
 
 class SerialMonitorApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Corner Weight reader")
-        self.root.geometry("600x650") # Increased height for the balance panel
+        self.root.title("Corner Weight Data Logger")
+        self.root.geometry("600x650") 
         
         self.ser = None
         self.is_reading = False
         
-        # PROPER REGEX: Captures A-D, optional spaces, optional minus, and decimals
-        self.pattern = re.compile(r"([A-D])\s*(-?\d*\.?\d+)")
+        # --- NEW: Logging Variables ---
+        self.is_logging = False
+        self.recorded_data = [] # Stores the continuous stream of data
         
-        # Store latest values for the 20Hz UI update loop
+        self.pattern = re.compile(r"([A-D])\s*(-?\d*\.?\d+)")
         self.latest_values = {"A": "---", "B": "---", "C": "---", "D": "---"}
         self.last_raw = "Waiting for connection..."
 
         self.setup_ui()
         
-        # Start the UI update timer (Fixed at 20Hz / 50ms)
+        self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
         self.root.after(50, self.update_gui_from_data)
 
     def setup_ui(self):
@@ -64,12 +67,13 @@ class SerialMonitorApp:
             lbl.pack(expand=True)
             self.val_labels.append(lbl)
 
-        # --- NEW: Corner Balance / Distribution Area ---
+        # --- Corner Balance / Distribution Area ---
         stats_frame = ttk.LabelFrame(self.root, text="Corner Balance (Cross Weights)", padding="10")
         stats_frame.pack(fill=tk.X, padx=10, pady=5)
         
         stats_frame.columnconfigure(0, weight=1)
         stats_frame.columnconfigure(1, weight=1)
+        stats_frame.columnconfigure(2, weight=1) 
 
         self.lbl_cross_fl_rr = ttk.Label(stats_frame, text="FL + RR: --- %", font=("Helvetica", 14, "bold"))
         self.lbl_cross_fl_rr.grid(row=0, column=0, sticky="w", pady=2)
@@ -79,6 +83,10 @@ class SerialMonitorApp:
 
         self.lbl_total_weight = ttk.Label(stats_frame, text="Total: ---", font=("Helvetica", 14))
         self.lbl_total_weight.grid(row=0, column=1, rowspan=2, sticky="e", pady=2, padx=10)
+
+        # --- NEW: Continuous Logging Button ---
+        self.btn_log = ttk.Button(stats_frame, text="▶ Start CSV Log", command=self.toggle_logging)
+        self.btn_log.grid(row=0, column=2, rowspan=2, sticky="e", padx=10)
 
         # --- Send Commands Area ---
         command_frame = ttk.LabelFrame(self.root, text="Send Commands", padding="10")
@@ -104,6 +112,61 @@ class SerialMonitorApp:
 
         self.refresh_ports()
 
+    # --- NEW: Logging Controls ---
+    def toggle_logging(self):
+        if not self.is_logging:
+            if not self.is_reading or self.latest_values["A"] == "---":
+                messagebox.showwarning("No Data", "Please connect to the Arduino before starting a log.")
+                return
+            
+            # Start Recording
+            self.is_logging = True
+            self.recorded_data = [] # Clear out any old logs
+            self.btn_log.config(text="⏹ Stop & Save CSV")
+            self.log_lbl.config(foreground="red") # Visual indicator that we are recording
+        else:
+            # Stop Recording & Save
+            self.is_logging = False
+            self.btn_log.config(text="▶ Start CSV Log")
+            self.log_lbl.config(foreground="black")
+            self.save_csv_file()
+
+    def save_csv_file(self, emergency_save=False):
+        if not self.recorded_data:
+            return # Nothing to save
+
+        timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        default_name = f"Telemetry_Log_{timestamp}.csv"
+
+        # If it's an emergency save (app closed unexpectedly), skip the popup and force save
+        if emergency_save:
+            filepath = default_name
+        else:
+            filepath = filedialog.asksaveasfilename(
+                defaultextension=".csv",
+                initialfile=default_name,
+                title="Save Telemetry Log",
+                filetypes=[("CSV Files", "*.csv"), ("All Files", "*.*")]
+            )
+            
+            if not filepath:
+                return # User cancelled the save
+
+        try:
+            with open(filepath, mode='w', newline='') as file:
+                writer = csv.writer(file)
+                # Write the Headers
+                writer.writerow(["Time", "FL (kg)", "FR (kg)", "RL (kg)", "RR (kg)", "Total (kg)", "Cross FL+RR (%)", "Cross FR+RL (%)"])
+                # Write all the stored data rows
+                writer.writerows(self.recorded_data)
+                
+            if not emergency_save:
+                messagebox.showinfo("Success", f"Log saved with {len(self.recorded_data)} readings:\n{filepath}")
+        except Exception as e:
+            if not emergency_save:
+                messagebox.showerror("Save Error", f"Could not save file.\nError: {e}")
+
+    # --- Communication Methods ---
     def send_serial_data(self, data):
         if self.ser and self.ser.is_open:
             try:
@@ -134,6 +197,10 @@ class SerialMonitorApp:
             except Exception as e:
                 messagebox.showerror("Connection Error", str(e))
         else:
+            # If we disconnect while logging, auto-stop and save
+            if self.is_logging:
+                self.toggle_logging()
+                
             self.is_reading = False
             if self.ser: self.ser.close()
             self.ser = None
@@ -155,30 +222,31 @@ class SerialMonitorApp:
 
     def update_gui_from_data(self):
         if hasattr(self, 'val_labels') and len(self.val_labels) == 4:
-            # Update individual corner labels
             self.val_labels[0].config(text=self.latest_values["A"])
             self.val_labels[1].config(text=self.latest_values["B"])
             self.val_labels[2].config(text=self.latest_values["C"])
             self.val_labels[3].config(text=self.latest_values["D"])
-            self.log_lbl.config(text=f"Raw: {self.last_raw}")
+            
+            # Change debug text to show recording status
+            if self.is_logging:
+                self.log_lbl.config(text=f"RECORDING... ({len(self.recorded_data)} data points) | Raw: {self.last_raw}")
+            else:
+                self.log_lbl.config(text=f"Raw: {self.last_raw}")
 
-            # --- NEW: Math for Weight Distribution ---
+            # Math block
+            total_weight, cross_fl_rr_pct, cross_fr_rl_pct = 0.0, 0.0, 0.0
+            
             try:
-                # Convert the text strings to floats for math
-                # A=FL, B=FR, C=RL, D=RR
                 fl = float(self.latest_values["A"])
                 fr = float(self.latest_values["B"])
                 rl = float(self.latest_values["C"])
                 rr = float(self.latest_values["D"])
-
                 total_weight = fl + fr + rl + rr
 
-                # Protect against divide-by-zero if scales are exactly 0
                 if total_weight > 0:
                     cross_fl_rr_pct = ((fl + rr) / total_weight) * 100
                     cross_fr_rl_pct = ((fr + rl) / total_weight) * 100
 
-                    # Update labels formatted to 1 decimal place
                     self.lbl_cross_fl_rr.config(text=f"FL + RR: {cross_fl_rr_pct:.1f}%")
                     self.lbl_cross_fr_rl.config(text=f"FR + RL: {cross_fr_rl_pct:.1f}%")
                     self.lbl_total_weight.config(text=f"Total: {total_weight:.1f}")
@@ -188,13 +256,35 @@ class SerialMonitorApp:
                     self.lbl_total_weight.config(text="Total: 0.0")
 
             except ValueError:
-                # If the values are still "---" or garbled letters, this catches the error
-                # so the UI doesn't crash, and sets them to a safe default display.
                 self.lbl_cross_fl_rr.config(text="FL + RR: --- %")
                 self.lbl_cross_fr_rl.config(text="FR + RL: --- %")
                 self.lbl_total_weight.config(text="Total: ---")
+
+            # --- NEW: Append data to memory if logging is active ---
+            if self.is_logging and self.latest_values["A"] != "---":
+                current_time = datetime.now().strftime('%H:%M:%S.%f')[:-3] # Adds Millisecond precision
+                self.recorded_data.append([
+                    current_time,
+                    self.latest_values["A"],
+                    self.latest_values["B"],
+                    self.latest_values["C"],
+                    self.latest_values["D"],
+                    f"{total_weight:.1f}",
+                    f"{cross_fl_rr_pct:.1f}",
+                    f"{cross_fr_rl_pct:.1f}"
+                ])
             
         self.root.after(50, self.update_gui_from_data)
+
+    def on_closing(self):
+        # Emergency save if they close the app while logging
+        if self.is_logging:
+            self.save_csv_file(emergency_save=True)
+            
+        self.is_reading = False
+        if self.ser and self.ser.is_open:
+            self.ser.close()
+        self.root.destroy()
 
 if __name__ == "__main__":
     root = tk.Tk()
