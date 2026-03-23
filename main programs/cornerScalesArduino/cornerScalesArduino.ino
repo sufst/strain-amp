@@ -6,24 +6,23 @@
 
 
 // how many values are read and taken average of for readings, zeriong and calibration
-const int getUnits = 5;  
+int getUnits = 5;  
 const  int tareUnits = 10;
-const int calibrationUnits = 10;
+const int calibrationUnits = 100;
 
 
 // scale pin definitions 
-const int scaleOne_Data = 2;
-const int scaleOne_CLK = 3;
+const int scaleOne_Data = 7;
+const int scaleOne_CLK = 6;
  
-const int scaleTwo_Data = 4;
-const int scaleTwo_CLK = 5;
+const int scaleTwo_Data = 2;
+const int scaleTwo_CLK = 3;
 
-const int scaleThree_Data = 6; 
-const int scaleThree_CLK = 7;
+const int scaleThree_Data = 8; 
+const int scaleThree_CLK = 9;
 
-const int scaleFour_Data = 9; 
-const int scaleFour_CLK = 8;
-
+const int scaleFour_Data = 4;
+const int scaleFour_CLK = 5;
 //initialise hx711's
 
 HX711 scaleOne;
@@ -32,10 +31,10 @@ HX711 scaleThree;
 HX711 scaleFour;
 
 //Original calibration factors (DO NOT CHANGE)
-float scaleOneCalibration = 21099;
-float scaleTwoCalibration = 21099; 
-float scaleThreeCalibration = 21099; 
-float scaleFourCalibration = 21099;  
+float scaleOneCalibration = 21185.20;
+float scaleTwoCalibration = 21004.76; 
+float scaleThreeCalibration = 20439.48; 
+float scaleFourCalibration = 20601.32;;  
 
 
 
@@ -69,6 +68,7 @@ float numberOfScales = 1;
 
 void setup() {
   Serial.begin(115200);
+
 
   Serial.println("How many scales used?");
   while (Serial.available() == 0){
@@ -140,6 +140,13 @@ void setup() {
 }
 
 void loop() {
+
+    if(numberOfScales <=2){
+    getUnits = 15;
+  }
+
+
+
   
   if(numberOfScales >= 1){
     float scaleOne_weight = scaleOne.get_units(getUnits);
@@ -160,10 +167,10 @@ void loop() {
   if(numberOfScales >=4){
     float scaleFour_weight = scaleFour.get_units(getUnits);  
     Serial.print("D");
-    Serial.println(scaleFour_weight, 2);
+    Serial.print(scaleFour_weight, 2);
 
   }
-
+  Serial.println(" ");
 }
 
 void initialCalibration(int nScales){
@@ -232,6 +239,7 @@ void manualCalibration(int nScales){
   Serial.println("Calibrating...");
   float rawOne = scaleOne.get_units(calibrationUnits);
   calcFac1 = rawOne/weightKG;
+  Serial.println(calcFac1);
   EEPROM.put(addr1CF, calcFac1);
 
   if(nScales >= 2){
@@ -241,6 +249,7 @@ void manualCalibration(int nScales){
   Serial.println("Calibrating...");
   float rawTwo = scaleTwo.get_units(calibrationUnits);
   calcFac2 = rawTwo/weightKG;
+  Serial.println(calcFac2);
   EEPROM.put(addr2CF, calcFac2);
   }
 
@@ -251,6 +260,7 @@ void manualCalibration(int nScales){
   Serial.println("Calibrating...");
   float rawThree = scaleThree.get_units(calibrationUnits);
   calcFac3 = rawThree/weightKG;
+  Serial.println(calcFac3);
   EEPROM.put(addr3CF, calcFac3);
   }
 
@@ -261,7 +271,8 @@ void manualCalibration(int nScales){
   Serial.println("Calibrating...");
   float rawFour = scaleFour.get_units(calibrationUnits);
   calcFac4 = rawFour/weightKG;
-  EEPROM.put(addr4CF, calcFac3); 
+  Serial.println(calcFac4);
+  EEPROM.put(addr4CF, calcFac4); 
   }
   eepromCalibrator(100);
 }
@@ -276,7 +287,6 @@ void eepromTare(){
   delay(700);
 
 }
-
 void eepromCalibrator(int nScales){
     scaleOne.set_scale(EEPROM.get(addr1CF, calcFac1));
     scaleTwo.set_scale(EEPROM.get(addr2CF, calcFac2));
